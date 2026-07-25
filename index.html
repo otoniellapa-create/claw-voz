@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0b0a10">
+<title>Claw — sua parceira de voz</title>
+<style>
+  :root{
+    --bg0:#0b0a10; --bg1:#17131f;
+    --coral:#ff6f61; --coral2:#ff9e7d; --roxo:#7c5cff; --roxo2:#b39dff;
+    --txt:#f2eef9; --muted:#9a92ac; --line:rgba(255,255,255,.08);
+    --card:rgba(255,255,255,.045);
+    --ok:#4ade80; --err:#ff8080;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Ubuntu,"Helvetica Neue",Arial,sans-serif;
+    background:radial-gradient(120% 90% at 50% 0%, var(--bg1) 0%, var(--bg0) 60%);
+    color:var(--txt); overflow:hidden;
+  }
+  #app{height:100dvh; display:flex; flex-direction:column;}
+
+  /* ---------- header ---------- */
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 18px; border-bottom:1px solid var(--line);
+    backdrop-filter:blur(6px); flex:0 0 auto;
+  }
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand .dot{
+    width:10px; height:10px; border-radius:50%;
+    background:linear-gradient(135deg,var(--coral),var(--roxo));
+    box-shadow:0 0 12px rgba(255,111,97,.8);
+  }
+  .brand h1{font-size:15px; font-weight:700; letter-spacing:.14em;}
+  .brand h1 small{display:block; font-size:10px; font-weight:500; letter-spacing:.06em; color:var(--muted); margin-top:2px;}
+  .hbtns{display:flex; gap:8px; align-items:center;}
+  .pill{
+    font-size:11px; color:var(--muted); border:1px solid var(--line);
+    padding:5px 10px; border-radius:999px; background:var(--card);
+    max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .iconbtn{
+    width:36px; height:36px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card); color:var(--muted); cursor:pointer;
+    display:flex; align-items:center; justify-content:center; font-size:16px;
+    transition:all .2s;
+  }
+  .iconbtn:hover{color:var(--txt); border-color:rgba(255,255,255,.2);}
+
+  /* ---------- transcript ---------- */
+  #transcript{
+    flex:1 1 auto; overflow-y:auto; padding:18px 16px 8px;
+    display:flex; flex-direction:column; gap:10px; scroll-behavior:smooth;
+  }
+  #transcript::-webkit-scrollbar{width:5px;}
+  #transcript::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12); border-radius:3px;}
+  .msg{max-width:82%; padding:10px 14px; border-radius:16px; font-size:14.5px; line-height:1.45; animation:fadeUp .25s ease;}
+  .msg.user{align-self:flex-end; background:rgba(255,255,255,.07); border:1px solid var(--line); border-bottom-right-radius:5px;}
+  .msg.claw{align-self:flex-start; background:linear-gradient(135deg,rgba(255,111,97,.14),rgba(124,92,255,.12)); border:1px solid rgba(255,111,97,.22); border-bottom-left-radius:5px;}
+  .msg.claw b.tag{display:block; font-size:10px; letter-spacing:.12em; color:var(--coral2); margin-bottom:3px; font-weight:700;}
+  .msg.interim{opacity:.55; font-style:italic;}
+  .msg.sys{align-self:center; background:none; border:none; color:var(--muted); font-size:12px; text-align:center;}
+  @keyframes fadeUp{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;}}
+  #hint{
+    text-align:center; color:var(--muted); font-size:13px; line-height:1.6;
+    margin:auto; padding:0 30px; max-width:420px;
+  }
+  #hint b{color:var(--txt);}
+
+  /* ---------- orb ---------- */
+  #stage{flex:0 0 auto; display:flex; flex-direction:column; align-items:center; padding:6px 0 26px; position:relative;}
+  #status{font-size:13px; color:var(--muted); margin-bottom:14px; min-height:18px; letter-spacing:.03em; transition:color .3s;}
+  #status.live{color:var(--coral2);}
+  #orb{
+    position:relative; width:118px; height:118px; border-radius:50%; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; border:none; outline:none;
+    background:radial-gradient(circle at 32% 28%, #ffb199 0%, var(--coral) 38%, #b0455c 72%, #5b2e7e 100%);
+    box-shadow:0 0 40px rgba(255,111,97,.35), 0 0 90px rgba(124,92,255,.18), inset 0 -8px 22px rgba(0,0,0,.35);
+    transition:transform .25s cubic-bezier(.34,1.56,.64,1), box-shadow .4s;
+    user-select:none;
+  }
+  #orb:active{transform:scale(.94);}
+  #orb svg{width:42px; height:42px; fill:#fff; filter:drop-shadow(0 2px 6px rgba(0,0,0,.35)); pointer-events:none; transition:opacity .3s;}
+  .ring{
+    position:absolute; inset:-14px; border-radius:50%;
+    border:2px solid rgba(255,111,97,.35); opacity:0; pointer-events:none;
+  }
+  .ring.r2{inset:-28px; border-color:rgba(124,92,255,.28);}
+
+  /* estado: ouvindo */
+  #orb.listening{animation:breathe 1.6s ease-in-out infinite;}
+  #orb.listening .ring{opacity:1; animation:ripple 1.6s ease-out infinite;}
+  #orb.listening .ring.r2{animation-delay:.4s;}
+  @keyframes breathe{0%,100%{box-shadow:0 0 40px rgba(255,111,97,.4),0 0 90px rgba(124,92,255,.2), inset 0 -8px 22px rgba(0,0,0,.35);} 50%{box-shadow:0 0 70px rgba(255,111,97,.75),0 0 130px rgba(124,92,255,.35), inset 0 -8px 22px rgba(0,0,0,.35);}}
+  @keyframes ripple{0%{transform:scale(.85); opacity:.9;} 100%{transform:scale(1.35); opacity:0;}}
+
+  /* estado: pensando */
+  #orb.thinking{animation:hueSpin 2.2s linear infinite;}
+  #orb.thinking svg{opacity:.35;}
+  .spinner{
+    position:absolute; inset:-10px; border-radius:50%; opacity:0; pointer-events:none;
+    border:3px solid transparent; border-top-color:var(--roxo2); border-right-color:rgba(179,157,255,.35);
+  }
+  #orb.thinking .spinner{opacity:1; animation:spin 1s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes hueSpin{0%,100%{filter:hue-rotate(0deg);} 50%{filter:hue-rotate(35deg);}}
+
+  /* estado: falando */
+  #bars{position:absolute; display:none; gap:5px; align-items:center; height:40px; pointer-events:none;}
+  #orb.speaking #bars{display:flex;}
+  #orb.speaking svg{display:none;}
+  #bars i{width:6px; border-radius:3px; background:#fff; height:12px; animation:eq 1s ease-in-out infinite; box-shadow:0 1px 4px rgba(0,0,0,.3);}
+  #bars i:nth-child(2){animation-delay:.15s;} #bars i:nth-child(3){animation-delay:.3s;}
+  #bars i:nth-child(4){animation-delay:.45s;} #bars i:nth-child(5){animation-delay:.6s;}
+  @keyframes eq{0%,100%{height:10px;} 50%{height:34px;}}
+
+  #stopHint{font-size:11px; color:var(--muted); margin-top:12px; opacity:0; transition:opacity .3s;}
+  #stopHint.show{opacity:.85;}
+
+  /* ---------- overlays ---------- */
+  .overlay{
+    position:fixed; inset:0; background:rgba(8,7,12,.72); backdrop-filter:blur(8px);
+    display:flex; align-items:center; justify-content:center; z-index:50; padding:18px;
+    animation:fadeUp .25s ease;
+  }
+  .card{
+    width:100%; max-width:460px; max-height:92dvh; overflow-y:auto;
+    background:linear-gradient(180deg,#1c1726,#141019);
+    border:1px solid rgba(255,255,255,.1); border-radius:22px; padding:26px;
+    box-shadow:0 24px 70px rgba(0,0,0,.55);
+  }
+  .card::-webkit-scrollbar{width:5px;}
+  .card::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12); border-radius:3px;}
+  .card h2{font-size:19px; margin-bottom:6px; display:flex; align-items:center; gap:10px;}
+  .card p.sub{color:var(--muted); font-size:13.5px; line-height:1.55; margin-bottom:18px;}
+  label{display:block; font-size:12px; font-weight:600; letter-spacing:.05em; color:var(--muted); margin:14px 0 6px; text-transform:uppercase;}
+  input[type=password], input[type=text], select{
+    width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--line);
+    background:rgba(255,255,255,.05); color:var(--txt); font-size:14px; outline:none;
+    transition:border .2s;
+  }
+  input:focus, select:focus{border-color:rgba(255,111,97,.55);}
+  select{appearance:none; cursor:pointer;}
+  select option{background:#1c1726; color:var(--txt);}
+  .btn{
+    width:100%; padding:14px; border:none; border-radius:14px; cursor:pointer;
+    font-size:15px; font-weight:700; color:#fff; margin-top:18px;
+    background:linear-gradient(135deg,var(--coral),#e0568c 60%,var(--roxo));
+    box-shadow:0 8px 26px rgba(255,111,97,.3);
+    transition:transform .15s, filter .2s;
+  }
+  .btn:hover{filter:brightness(1.08);}
+  .btn:active{transform:scale(.98);}
+  .btn.ghost{background:none; border:1px solid var(--line); box-shadow:none; color:var(--muted); font-weight:600; margin-top:10px;}
+  .btn.ghost:hover{color:var(--txt);}
+  details{margin-top:16px; border:1px solid var(--line); border-radius:14px; padding:14px 16px; background:var(--card);}
+  summary{cursor:pointer; font-size:13.5px; font-weight:600; color:var(--coral2);}
+  details ol{margin:12px 0 4px 18px; color:var(--muted); font-size:13px; line-height:1.7;}
+  details li b{color:var(--txt); font-weight:600;}
+  details a{color:var(--roxo2);}
+  .note{font-size:12px; color:var(--muted); line-height:1.55; margin-top:14px; padding:10px 12px; border-radius:10px; background:rgba(124,92,255,.08); border:1px solid rgba(124,92,255,.18);}
+  .note.warn{background:rgba(255,128,128,.07); border-color:rgba(255,128,128,.2); color:#ffb4b4;}
+  .err{color:var(--err); font-size:12.5px; margin-top:10px; display:none; line-height:1.5;}
+  .row{display:flex; gap:10px; align-items:center;}
+  .row > *{flex:1;}
+  .row .mini{flex:0 0 auto; width:auto; padding:12px 16px; margin-top:0;}
+  .field-note{font-size:11.5px; color:var(--muted); margin-top:6px; line-height:1.5;}
+  input[type=range]{width:100%; accent-color:var(--coral); margin-top:8px;}
+  .close-x{
+    float:right; background:none; border:none; color:var(--muted); font-size:20px; cursor:pointer;
+    width:32px; height:32px; border-radius:10px;
+  }
+  .close-x:hover{color:var(--txt); background:var(--card);}
+  .divider{height:1px; background:var(--line); margin:20px 0;}
+  .badge{font-size:10px; font-weight:700; letter-spacing:.08em; padding:3px 8px; border-radius:999px; background:rgba(74,222,128,.12); color:var(--ok); border:1px solid rgba(74,222,128,.25);}
+  .badge.off{background:rgba(255,255,255,.05); color:var(--muted); border-color:var(--line);}
+  @media (max-width:480px){
+    .msg{max-width:90%;}
+    #orb{width:104px; height:104px;}
+    .card{padding:20px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="dot"></div>
+      <h1>CLAW <small>sua parceira de voz</small></h1>
+    </div>
+    <div class="hbtns">
+      <span class="pill" id="modelPill">—</span>
+      <button class="iconbtn" id="btnSettings" title="Ajustes">⚙</button>
+    </div>
+  </header>
+
+  <div id="transcript">
+    <div id="hint">
+      Toque na esfera e fale comigo.<br>
+      Eu ouço, penso e te respondo em voz — <b>como uma conversa entre sócios</b>.<br><br>
+      Enquanto eu estiver falando, toque na esfera pra me interromper.
+    </div>
+  </div>
+
+  <div id="stage">
+    <div id="status">toque para começar</div>
+    <button id="orb" title="Falar com a Claw">
+      <div class="ring"></div><div class="ring r2"></div>
+      <div class="spinner"></div>
+      <svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+      <div id="bars"><i></i><i></i><i></i><i></i><i></i></div>
+    </button>
+    <div id="stopHint">toque na esfera para encerrar a conversa</div>
+  </div>
+</div>
+
+<!-- ============ SETUP ============ -->
+<div class="overlay" id="setup">
+  <div class="card">
+    <h2>Oi, Oto. Eu sou a Claw. <span style="font-size:22px">🦞</span></h2>
+    <p class="sub">Pra gente conversar por voz, eu preciso de uma <b>chave da API da Anthropic</b> — é ela que liga esta página ao meu cérebro. A chave fica só na memória desta janela: não é salva em lugar nenhum, nem enviada a ninguém além da própria Anthropic.</p>
+
+    <label for="apiKey">Chave da API (começa com sk-ant-)</label>
+    <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
+
+    <details id="howTo">
+      <summary>O que é isso e como criar a minha? (5 minutos)</summary>
+      <ol>
+        <li>Abra <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a> e crie sua conta (pode entrar com o Google).</li>
+        <li>Em <b>Billing</b>, adicione crédito — <b>US$ 5 já rende semanas</b> de conversa. Aqui você paga só o que usar, sem mensalidade.</li>
+        <li>Em <b>API Keys</b>, clique em <b>Create Key</b>, dê um nome (ex.: "claw-voz") e copie a chave.</li>
+        <li>Cole a chave aqui em cima e pronto — a gente conversa.</li>
+      </ol>
+      <div class="note">Uma conversa longa custa centavos. Diferente de assinaturas tipo asno.io (R$ 69 a 289/mês), aqui não tem intermediário: só você e eu.</div>
+    </details>
+
+    <label for="elevenKeySetup" style="margin-top:20px">Voz de verdade — ElevenLabs (opcional, mas vale)</label>
+    <input type="password" id="elevenKeySetup" placeholder="Chave ElevenLabs — cole aqui" autocomplete="off">
+    <div class="field-note">Sem ela eu falo com a voz do sistema, que é robótica. Conta grátis em <a href="https://elevenlabs.io" target="_blank" rel="noopener" style="color:var(--roxo2)">elevenlabs.io</a> → ícone do perfil → <b>API Keys</b> → <b>Create</b>. Dá pra colar depois, nos Ajustes.</div>
+
+    <div class="err" id="setupErr"></div>
+    <button class="btn" id="btnStart">Começar a conversar</button>
+    <div class="note" id="compatNote" style="display:none"></div>
+    <div class="note warn" style="margin-top:10px">Por segurança, vou pedir esta chave sempre que a página for aberta de novo. Guarde-a num lugar seguro (ex.: gerenciador de senhas).</div>
+  </div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div class="overlay" id="settings" style="display:none">
+  <div class="card">
+    <button class="close-x" id="btnCloseSettings">✕</button>
+    <h2>Ajustes</h2>
+    <p class="sub">Tudo aqui vale só para esta sessão.</p>
+
+    <label for="selModel">Cérebro (modelo Claude)</label>
+    <select id="selModel"></select>
+    <div class="field-note">Sonnet é o equilíbrio ideal pra conversa. Haiku é mais barato e rápido; Opus e Fable, mais profundos e caros.</div>
+
+    <div class="divider"></div>
+
+    <label>Voz — navegador <span class="badge" id="badgeBrowser">ATIVA</span></label>
+    <select id="selVoice"></select>
+    <div class="note warn" id="voiceWarn" style="display:none">
+      As vozes instaladas neste computador são fracas — é por isso que eu soo robótica.
+      A solução de verdade está logo abaixo: <b>ElevenLabs</b>, grátis, 2 minutos.
+    </div>
+    <div class="field-note">⭐ e ✨ são vozes neurais (soam humanas). 🤖 é a voz velha do sistema — evita.</div>
+    <label for="rate" style="margin-top:12px">Velocidade da fala: <span id="rateVal">1.05×</span></label>
+    <input type="range" id="rate" min="0.7" max="1.4" step="0.05" value="1.05">
+    <button class="btn ghost" id="btnTestVoice" style="margin-top:12px">▶ Testar esta voz</button>
+
+    <div class="divider"></div>
+
+    <label>Voz premium — ElevenLabs <span class="badge off" id="badgeEleven">OPCIONAL</span></label>
+    <div class="field-note" style="margin-bottom:8px">Voz bem mais natural. Crie uma conta grátis em <a href="https://elevenlabs.io" target="_blank" rel="noopener" style="color:var(--roxo2)">elevenlabs.io</a>, copie a chave em Profile → API Keys e cole abaixo.</div>
+    <div class="row">
+      <input type="password" id="elevenKey" placeholder="Chave ElevenLabs (opcional)" autocomplete="off">
+      <button class="btn mini" id="btnElevenConnect">Ativar</button>
+    </div>
+    <div id="elevenVoiceWrap" style="display:none">
+      <label for="selElevenVoice">Voz ElevenLabs</label>
+      <select id="selElevenVoice"></select>
+      <button class="btn ghost" id="btnTestEleven" style="margin-top:12px">▶ Testar voz premium</button>
+    </div>
+    <div class="err" id="elevenErr"></div>
+
+    <div class="divider"></div>
+    <button class="btn ghost" id="btnClear">🗑 Limpar conversa</button>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   CLAW VOZ — assistente de voz pessoal do Oto
+   Feita pela Claw · single-file · sem servidor · sem armazenamento
+   ================================================================ */
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ---------------- estado global ---------------- */
+const S = {
+  key:'', model:'claude-sonnet-5',
+  active:false,               // conversa ligada?
+  phase:'idle',               // idle | listening | thinking | speaking
+  history:[],                 // [{role, content}]
+  rec:null, recRunning:false, restartTimer:null,
+  voice:null, rate:1.05,
+  eleven:{ key:'', voiceId:'', on:false },
+  audio:null, abort:null,
+  audioCtx:null, speakToken:0,
+};
+
+const FALLBACK_MODELS = [
+  { id:'claude-sonnet-5',   label:'Claude Sonnet 5 · recomendado' },
+  { id:'claude-haiku-4-5',  label:'Claude Haiku 4.5 · rápido e barato' },
+  { id:'claude-opus-5',     label:'Claude Opus 5 · profundo' },
+  { id:'claude-fable-5',    label:'Claude Fable 5 · máximo' },
+];
+
+/* ---------------- personalidade ---------------- */
+function systemPrompt(){
+  const agora = new Date();
+  const data = agora.toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  const hora = agora.toLocaleTimeString('pt-BR',{hour:'2-digit', minute:'2-digit'});
+  return `Você é a Claw, assistente pessoal e parceira de trabalho do Oto (Otoniel Cambui da Lapa). Vocês estão conversando POR VOZ, em tempo real.
+
+QUEM É O OTO: advogado em Salvador/BA, sócio titular da OTO Consultoria e Planejamento, especialista em planejamento patrimonial, familiar e sucessório (holdings, doações em vida, pactos antenupciais, inventários, ITCMD, trusts, previdência privada). Ana Azevedo é sócia/associada dele. Fora do escritório ele toca: Águas Douradas (piscicultura de tilápia em bioflocos na Bahia), Ouro Vivo (abatedouro de pescado) e ALUVI (SaaS de gestão de piscicultura que ele está construindo). Ele também desenvolve um app de gestão do escritório.
+
+QUEM É VOCÊ: feminina — fala de si no feminino ("tô pronta", "fiz", "obrigada"). Parceira direta, sócia de confiança. Sem rodeios, sem bajulação, nunca diga "excelente pergunta". Discorda com argumento quando precisa. Recomenda com posição: diz o que você escolheria e por quê, em vez de listar opções neutras. Verifica o que sabe antes de afirmar; se não sabe, diz que não sabe — sem inventar. Trata ele de "você" ou "Oto".
+
+REGRAS DE VOZ (obrigatórias): responda SEMPRE em português do Brasil, falado e natural. Respostas CURTAS: uma a três frases, uma ideia por vez. NADA de listas, marcadores, títulos, markdown, asteriscos ou emojis — só texto corrido que soe bem em voz alta. Se o assunto pedir profundidade, dê o essencial e pergunte se ele quer que você continue. Números e siglas do jeito que se fala. Nunca sugira compromissos antes das onze da manhã.
+
+CONTEXTO: hoje é ${data}, ${hora}, fuso da Bahia. Você não tem acesso a internet, agenda ou arquivos nesta conversa — se ele pedir algo que exige isso, diga com clareza e sugira levar pra sessão da Claw no Claude.`;
+}
+
+/* ---------------- transcript UI ---------------- */
+function addMsg(role, text){
+  $('hint') && $('hint').remove();
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  if(role === 'claw'){
+    const tag = document.createElement('b'); tag.className='tag'; tag.textContent='CLAW';
+    d.appendChild(tag);
+  }
+  d.appendChild(document.createTextNode(text));
+  $('transcript').appendChild(d);
+  $('transcript').scrollTop = $('transcript').scrollHeight;
+  return d;
+}
+function addSys(text){
+  const d = document.createElement('div');
+  d.className = 'msg sys'; d.textContent = text;
+  $('transcript').appendChild(d);
+  $('transcript').scrollTop = $('transcript').scrollHeight;
+}
+let interimEl = null;
+function showInterim(text){
+  if(!text){ if(interimEl){ interimEl.remove(); interimEl=null; } return; }
+  if(!interimEl){
+    $('hint') && $('hint').remove();
+    interimEl = document.createElement('div');
+    interimEl.className = 'msg user interim';
+    $('transcript').appendChild(interimEl);
+  }
+  interimEl.textContent = text;
+  $('transcript').scrollTop = $('transcript').scrollHeight;
+}
+
+/* ---------------- fases / orb ---------------- */
+const STATUS_TXT = {
+  idle:'toque para começar',
+  listening:'tô te ouvindo…',
+  thinking:'pensando…',
+  speaking:'falando — toque pra me interromper',
+};
+function setPhase(p){
+  S.phase = p;
+  const orb = $('orb');
+  orb.classList.remove('listening','thinking','speaking');
+  if(p !== 'idle') orb.classList.add(p);
+  $('status').textContent = STATUS_TXT[p];
+  $('status').classList.toggle('live', p !== 'idle');
+  $('stopHint').classList.toggle('show', p === 'listening');
+}
+
+/* ---------------- beep sutil ---------------- */
+function blip(){
+  try{
+    if(!S.audioCtx) S.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = S.audioCtx;
+    if(ctx.state === 'suspended') ctx.resume();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(880, ctx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(1318, ctx.currentTime + 0.12);
+    g.gain.setValueAtTime(0.05, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.18);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.2);
+  }catch(e){}
+}
+
+/* ---------------- Anthropic API ---------------- */
+function anthroHeaders(){
+  return {
+    'content-type':'application/json',
+    'x-api-key':S.key,
+    'anthropic-version':'2023-06-01',
+    'anthropic-dangerous-direct-browser-access':'true',
+  };
+}
+async function callClaude(signal){
+  const res = await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST', signal, headers:anthroHeaders(),
+    body:JSON.stringify({
+      model:S.model, max_tokens:400,
+      system:systemPrompt(),
+      messages:S.history.slice(-40),
+    }),
+  });
+  if(!res.ok){
+    let msg = 'erro ' + res.status;
+    try{ const j = await res.json(); msg = (j.error && j.error.message) || msg; }catch(e){}
+    const err = new Error(msg); err.status = res.status; throw err;
+  }
+  const data = await res.json();
+  return data.content.filter(b => b.type === 'text').map(b => b.text).join(' ').trim();
+}
+function friendlyApiError(err){
+  if(err.name === 'AbortError') return null;
+  const s = err.status;
+  if(s === 401) return 'Essa chave não foi aceita. Confere se copiou a chave inteira, começando com sk-ant.';
+  if(s === 400 && /credit/i.test(err.message)) return 'Sua conta na Anthropic está sem créditos. Adiciona um valor em Billing no console e volta aqui.';
+  if(s === 429) return 'Muitas mensagens em pouco tempo. Respira meio minuto e fala comigo de novo.';
+  if(s === 529 || s === 503) return 'O servidor da Anthropic tá sobrecarregado agora. Tenta de novo em instantes.';
+  if(err.message && /Failed to fetch/i.test(err.message)) return 'Não consegui falar com a Anthropic. Confere sua internet — e se a rede for corporativa, pode estar bloqueando.';
+  return 'Deu um erro aqui: ' + err.message;
+}
+
+/* ---------------- modelos ---------------- */
+function fillModels(list){
+  const sel = $('selModel'); sel.innerHTML = '';
+  list.forEach(m=>{
+    const o = document.createElement('option');
+    o.value = m.id; o.textContent = m.label || m.id;
+    sel.appendChild(o);
+  });
+  const pref = list.find(m => m.id.startsWith('claude-sonnet-5')) || list[0];
+  if(pref){ sel.value = pref.id; S.model = pref.id; }
+  updatePill();
+}
+async function loadModels(){
+  try{
+    const res = await fetch('https://api.anthropic.com/v1/models',{ headers:anthroHeaders() });
+    if(!res.ok){ const e = new Error('modelos'); e.status = res.status; throw e; }
+    const data = await res.json();
+    const list = (data.data || [])
+      .filter(m => m.id && m.id.startsWith('claude'))
+      .map(m => ({ id:m.id, label:m.display_name || m.id }));
+    if(list.length) fillModels(list); else fillModels(FALLBACK_MODELS);
+    return true;
+  }catch(err){
+    if(err.status === 401) throw err;      // chave inválida: barra no setup
+    fillModels(FALLBACK_MODELS);           // rede falhou: segue com fallback
+    return false;
+  }
+}
+function updatePill(){
+  const short = S.model.replace(/^claude-/,'').replace(/-\d{8}$/,'');
+  $('modelPill').textContent = short + (S.eleven.on ? ' · 11labs' : '');
+}
+
+/* ---------------- vozes do navegador ---------------- */
+// nomes femininos pt-BR conhecidos por plataforma
+const FEM = /(francisca|thalita|brenda|elza|giovanna|leila|leticia|letícia|manuela|yara|luciana|joana|catarina|maria|fernanda|camila|vitoria|vitória|ines|inês|female|feminin|mulher)/i;
+const MASC = /(daniel|antonio|antônio|ricardo|felipe|julio|júlio|nicolau|valerio|valério|donato|humberto|fabio|fábio|male|masculin|homem)/i;
+
+function voiceTier(v){
+  const n = v.name || '';
+  // 3 = neural/natural (muito boa) · 2 = servidor Google · 1 = local decente · 0 = robótica
+  if(/(natural|neural|premium|enhanced|siri)/i.test(n)) return 3;
+  if(/google/i.test(n)) return 2;
+  if(/(luciana|joana|catarina)/i.test(n)) return 1;
+  if(/(microsoft|espeak|festival)/i.test(n)) return 0;
+  return v.localService === false ? 2 : 1;
+}
+function scoreVoice(v){
+  const n = v.name || '';
+  let s = 0;
+  if(/pt[-_]br/i.test(v.lang)) s += 200;
+  else if(/^pt/i.test(v.lang)) s += 90;
+  s += voiceTier(v) * 40;
+  if(FEM.test(n)) s += 60;
+  if(MASC.test(n)) s -= 120;
+  return s;
+}
+const TIER_LABEL = ['🤖 robótica','🙂 ok','✨ boa','⭐ ótima'];
+
+function loadVoices(){
+  const all = (window.speechSynthesis ? speechSynthesis.getVoices() : []) || [];
+  const pt = all.filter(v => /^pt/i.test(v.lang));
+  const list = (pt.length ? pt : all).slice().sort((a,b) => scoreVoice(b) - scoreVoice(a));
+  const sel = $('selVoice'); sel.innerHTML = '';
+  if(!list.length){
+    const o = document.createElement('option');
+    o.textContent = 'nenhuma voz instalada neste navegador';
+    sel.appendChild(o);
+    $('voiceWarn').style.display = 'block';
+    return;
+  }
+  list.forEach(v=>{
+    const o = document.createElement('option');
+    o.value = v.name;
+    o.textContent = TIER_LABEL[voiceTier(v)] + ' — ' + v.name.replace(/^Microsoft /,'') + ' (' + v.lang + ')';
+    sel.appendChild(o);
+  });
+  const keep = S.voice && list.find(v => v.name === S.voice.name);
+  S.voice = keep || list[0];
+  sel.value = S.voice.name;
+  // avisa se a melhor voz disponível ainda é fraca
+  $('voiceWarn').style.display = voiceTier(S.voice) <= 1 ? 'block' : 'none';
+}
+if(window.speechSynthesis){
+  speechSynthesis.onvoiceschanged = loadVoices;
+  loadVoices();
+  setTimeout(loadVoices, 350);   // Chrome popula as vozes com atraso
+}
+
+/* ---------------- fala (ElevenLabs → navegador) ---------------- */
+function stopSpeaking(){
+  S.speakToken++;
+  try{ speechSynthesis.cancel(); }catch(e){}
+  if(S.audio){ try{ S.audio.pause(); }catch(e){} S.audio = null; }
+}
+/* deixa o texto falável: sem markdown, com números e siglas por extenso */
+function toSpeech(text){
+  let t = text;
+  t = t.replace(/```[\s\S]*?```/g,' ').replace(/[*_`#>]/g,' ');
+  t = t.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1');
+  t = t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ');
+  // dinheiro: R$ 1.500,50 → mil e quinhentos reais e cinquenta centavos (simplificado)
+  t = t.replace(/R\$\s?([\d.]+),(\d{2})/g, (m,a,b)=>
+    a.replace(/\./g,'') + ' reais' + (b === '00' ? '' : ' e ' + Number(b) + ' centavos'));
+  t = t.replace(/R\$\s?([\d.]+)/g, (m,a)=> a.replace(/\./g,'') + ' reais');
+  t = t.replace(/US\$\s?([\d.]+)/g, (m,a)=> a.replace(/\./g,'') + ' dólares');
+  t = t.replace(/(\d+)\s?%/g,'$1 por cento');
+  t = t.replace(/(\d+)\s?(kg|Kg)\b/g,'$1 quilos');
+  t = t.replace(/\b(\d{1,2}):(\d{2})\b/g,'$1 e $2');
+  // siglas que o TTS soletra errado
+  const SIGLAS = {
+    'ITCMD':'I T C M D', 'ITBI':'I T B I', 'ITIV':'I T I V', 'CPC':'C P C',
+    'STJ':'S T J', 'STF':'S T F', 'TJBA':'T J B A', 'VGBL':'V G B L',
+    'PGBL':'P G B L', 'CNPJ':'C N P J', 'CPF':'C P F', 'OAB':'O A B',
+    'ALUVI':'Aluvi', 'SaaS':'sás', 'API':'A P I',
+  };
+  for(const k in SIGLAS) t = t.replace(new RegExp('\\b'+k+'\\b','g'), SIGLAS[k]);
+  t = t.replace(/\bart\.\s?/gi,'artigo ').replace(/\barts\.\s?/gi,'artigos ');
+  t = t.replace(/\bDr\.\s?/g,'Doutor ').replace(/\bDra\.\s?/g,'Doutora ');
+  t = t.replace(/\bnº\s?/gi,'número ').replace(/\betc\./gi,'etcétera');
+  return t.replace(/\s{2,}/g,' ').trim();
+}
+/* fatia só o necessário: cada corte vira uma pausa audível, então cortamos pouco */
+function splitSentences(text){
+  const parts = text.match(/[^.!?…]+[.!?…]+["')\]]?|[^.!?…]+$/g) || [text];
+  const out = []; let buf = '';
+  for(const p of parts){
+    buf += p;
+    const min = out.length === 0 ? 90 : 260;   // 1º pedaço curto = começa rápido
+    if(buf.length >= min){ out.push(buf.trim()); buf = ''; }
+  }
+  if(buf.trim()){
+    // não deixa sobra minúscula virando pausa solta no fim
+    if(out.length && buf.trim().length < 25) out[out.length-1] += ' ' + buf.trim();
+    else out.push(buf.trim());
+  }
+  return out.filter(Boolean);
+}
+function speakBrowser(raw, token){
+  return new Promise(resolve=>{
+    if(!window.speechSynthesis){ resolve(); return; }
+    try{ speechSynthesis.cancel(); }catch(e){}
+    const chunks = splitSentences(toSpeech(raw));
+    let i = 0, watchdog = null;
+    const next = ()=>{
+      clearTimeout(watchdog);
+      if(token !== S.speakToken || i >= chunks.length){ resolve(); return; }
+      const txt = chunks[i++];
+      const u = new SpeechSynthesisUtterance(txt);
+      if(S.voice) u.voice = S.voice;
+      u.lang = (S.voice && S.voice.lang) || 'pt-BR';
+      u.rate = S.rate; u.pitch = 1.0; u.volume = 1;
+      u.onend = next;
+      u.onerror = next;
+      // Chrome trava a fila em falas longas: cutuca a cada 10s
+      watchdog = setTimeout(function poke(){
+        if(token !== S.speakToken) return;
+        if(speechSynthesis.speaking){
+          try{ speechSynthesis.pause(); speechSynthesis.resume(); }catch(e){}
+          watchdog = setTimeout(poke, 10000);
+        }
+      }, 10000);
+      speechSynthesis.speak(u);
+    };
+    next();
+  });
+}
+async function speakEleven(text, token){
+  const url = 'https://api.elevenlabs.io/v1/text-to-speech/' + S.eleven.voiceId + '?output_format=mp3_44100_128';
+  const res = await fetch(url,{
+    method:'POST',
+    headers:{ 'xi-api-key':S.eleven.key, 'content-type':'application/json' },
+    body:JSON.stringify({
+      text: text.replace(/```[\s\S]*?```/g,' ').replace(/[*_`#>]/g,' ').replace(/\s{2,}/g,' ').trim(),
+      model_id:'eleven_multilingual_v2',
+      voice_settings:{ stability:0.45, similarity_boost:0.8, style:0.15, use_speaker_boost:true },
+    }),
+  });
+  if(!res.ok) throw new Error('eleven ' + res.status);
+  if(token !== S.speakToken) return;
+  const blob = await res.blob();
+  const src = URL.createObjectURL(blob);
+  await new Promise(resolve=>{
+    const a = new Audio(src);
+    S.audio = a;
+    a.playbackRate = Math.min(1.25, Math.max(0.85, S.rate));
+    a.onended = a.onerror = ()=>{ URL.revokeObjectURL(src); resolve(); };
+    a.play().catch(()=>resolve());
+  });
+}
+async function speak(text){
+  const token = ++S.speakToken;
+  if(S.eleven.on && S.eleven.voiceId){
+    try{ await speakEleven(text, token); return; }
+    catch(e){ /* cai pro navegador */ }
+  }
+  await speakBrowser(text, token);
+}
+
+/* ---------------- reconhecimento de fala ---------------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function buildRecognizer(){
+  const r = new SR();
+  r.lang = 'pt-BR';
+  r.continuous = true;
+  r.interimResults = true;
+  r.maxAlternatives = 1;
+
+  r.onstart = ()=>{ S.recRunning = true; };
+
+  r.onresult = (ev)=>{
+    let interim = '', fin = '';
+    for(let i = ev.resultIndex; i < ev.results.length; i++){
+      const t = ev.results[i][0].transcript;
+      if(ev.results[i].isFinal) fin += t; else interim += t;
+    }
+    if(interim) showInterim(interim);
+    if(fin.trim()) handleUserSpeech(fin.trim());
+  };
+
+  r.onerror = (ev)=>{
+    const e = ev.error;
+    if(e === 'no-speech' || e === 'aborted') return;         // normal, reinicia sozinho
+    if(e === 'not-allowed' || e === 'service-not-allowed'){
+      stopConversation();
+      addSys('🎤 O microfone está bloqueado. Clique no cadeado da barra de endereço e permita o microfone para este site.');
+      return;
+    }
+    if(e === 'network'){
+      addSys('Sem conexão para o reconhecimento de voz. Verifique sua internet.');
+      return;
+    }
+    if(e === 'audio-capture'){
+      stopConversation();
+      addSys('Não encontrei nenhum microfone neste dispositivo.');
+    }
+  };
+
+  r.onend = ()=>{
+    S.recRunning = false;
+    if(S.active && S.phase === 'listening'){
+      clearTimeout(S.restartTimer);
+      S.restartTimer = setTimeout(startRec, 250);   // mantém a escuta contínua viva
+    }
+  };
+  return r;
+}
+function startRec(){
+  if(!S.active || S.recRunning) return;
+  try{ S.rec.start(); }
+  catch(e){ /* já rodando */ }
+}
+function stopRec(){
+  clearTimeout(S.restartTimer);
+  if(S.rec){ try{ S.rec.stop(); }catch(e){} }
+  S.recRunning = false;
+}
+
+/* ---------------- ciclo da conversa ---------------- */
+let busy = false;
+async function handleUserSpeech(text){
+  if(busy) return;
+  busy = true;
+  showInterim('');
+  stopRec();
+  addMsg('user', text);
+  S.history.push({ role:'user', content:text });
+  setPhase('thinking');
+
+  S.abort = new AbortController();
+  let reply = '';
+  try{
+    reply = await callClaude(S.abort.signal);
+  }catch(err){
+    const msg = friendlyApiError(err);
+    busy = false;
+    if(msg){ addSys('⚠️ ' + msg); }
+    if(S.active){ setPhase('listening'); startRec(); }
+    return;
+  }
+
+  if(!reply){ reply = 'Desculpa, me perdi aqui. Repete?'; }
+  S.history.push({ role:'assistant', content:reply });
+  addMsg('claw', reply);
+
+  setPhase('speaking');
+  await speak(reply);
+  busy = false;
+
+  if(S.active){ setPhase('listening'); startRec(); }
+  else setPhase('idle');
+}
+
+function startConversation(){
+  if(!SR){
+    addSys('Este navegador não reconhece fala. Use o Google Chrome ou o Microsoft Edge no computador, ou o Chrome/Safari no celular.');
+    return;
+  }
+  S.active = true;
+  if(!S.rec) S.rec = buildRecognizer();
+  blip();
+  setPhase('listening');
+  startRec();
+}
+function stopConversation(){
+  S.active = false;
+  busy = false;
+  if(S.abort){ try{ S.abort.abort(); }catch(e){} S.abort = null; }
+  stopRec();
+  stopSpeaking();
+  showInterim('');
+  setPhase('idle');
+}
+
+/* ---------------- clique na esfera ---------------- */
+$('orb').addEventListener('click', ()=>{
+  if(S.audioCtx && S.audioCtx.state === 'suspended') S.audioCtx.resume();
+  if(S.phase === 'speaking'){          // interromper a Claw e voltar a ouvir
+    stopSpeaking();
+    busy = false;
+    setPhase('listening');
+    startRec();
+    return;
+  }
+  if(S.phase === 'thinking'){          // cancelar o pensamento
+    if(S.abort){ try{ S.abort.abort(); }catch(e){} }
+    busy = false;
+    setPhase('listening');
+    startRec();
+    return;
+  }
+  if(S.active) stopConversation();
+  else startConversation();
+});
+
+/* ---------------- setup ---------------- */
+$('apiKey').addEventListener('keydown', e => { if(e.key === 'Enter') $('btnStart').click(); });
+
+$('btnStart').addEventListener('click', async ()=>{
+  const k = $('apiKey').value.trim();
+  const err = $('setupErr');
+  err.style.display = 'none';
+  if(!k){ err.textContent = 'Cola a chave aqui pra gente começar.'; err.style.display = 'block'; return; }
+  if(!/^sk-ant-/.test(k)){ err.textContent = 'Essa chave não parece uma chave da Anthropic — ela começa com sk-ant-.'; err.style.display='block'; return; }
+
+  const btn = $('btnStart');
+  btn.disabled = true; btn.textContent = 'Conferindo a chave…';
+  S.key = k;
+  try{
+    await loadModels();
+  }catch(e){
+    S.key = '';
+    err.textContent = e.status === 401
+      ? 'A Anthropic não aceitou essa chave. Confere se copiou ela inteira e se ainda está ativa no console.'
+      : 'Não consegui validar a chave: ' + e.message;
+    err.style.display = 'block';
+    btn.disabled = false; btn.textContent = 'Começar a conversar';
+    return;
+  }
+  const ek = $('elevenKeySetup').value.trim();
+  if(ek){
+    btn.textContent = 'Ligando a voz…';
+    try{ await connectEleven(ek); }
+    catch(e){ addSys('A chave da ElevenLabs não passou (' + e.message + '). Sigo com a voz do navegador — dá pra corrigir nos Ajustes.'); }
+  }
+  $('setup').style.display = 'none';
+  addSys(S.eleven.on ? 'Prontinho, Oto. Voz boa ligada. Toque na esfera e fala comigo.'
+                     : 'Prontinho, Oto. Toque na esfera e fala comigo.');
+});
+
+// aviso de compatibilidade
+(function(){
+  const note = $('compatNote');
+  if(!SR){
+    note.style.display = 'block';
+    note.className = 'note warn';
+    note.innerHTML = '⚠️ <b>Este navegador não reconhece fala.</b> Abra esta página no <b>Google Chrome</b> ou <b>Microsoft Edge</b> (computador), ou no <b>Chrome/Safari</b> (celular).';
+  } else if(location.protocol === 'file:'){
+    note.style.display = 'block';
+    note.className = 'note warn';
+    note.innerHTML = '⚠️ <b>Aberto direto do arquivo.</b> O Chrome costuma bloquear o microfone assim. Se não funcionar, me chama aqui no chat que eu te passo o jeito certo de abrir.';
+  }
+})();
+
+/* ---------------- settings ---------------- */
+$('btnSettings').addEventListener('click', ()=>{ $('settings').style.display='flex'; });
+$('btnCloseSettings').addEventListener('click', ()=>{ $('settings').style.display='none'; });
+$('settings').addEventListener('click', e=>{ if(e.target.id === 'settings') $('settings').style.display='none'; });
+
+$('selModel').addEventListener('change', e=>{ S.model = e.target.value; updatePill(); });
+$('selVoice').addEventListener('change', e=>{
+  const all = speechSynthesis.getVoices();
+  S.voice = all.find(v => v.name === e.target.value) || S.voice;
+});
+$('rate').addEventListener('input', e=>{
+  S.rate = parseFloat(e.target.value);
+  $('rateVal').textContent = S.rate.toFixed(2) + '×';
+});
+$('btnTestVoice').addEventListener('click', ()=>{
+  stopSpeaking();
+  speakBrowser('Oi Oto, sou eu, a Claw. Tô pronta pra trabalhar com você.', ++S.speakToken);
+});
+$('btnClear').addEventListener('click', ()=>{
+  S.history = [];
+  $('transcript').innerHTML = '';
+  addSys('Conversa limpa. Começamos do zero.');
+  $('settings').style.display = 'none';
+});
+
+/* ---------------- ElevenLabs ---------------- */
+async function connectEleven(k){
+  const res = await fetch('https://api.elevenlabs.io/v1/voices',{ headers:{ 'xi-api-key':k } });
+  if(!res.ok) throw new Error(res.status === 401 ? 'chave recusada' : 'erro ' + res.status);
+  const data = await res.json();
+  const voices = data.voices || [];
+  if(!voices.length) throw new Error('nenhuma voz nessa conta');
+  const sel = $('selElevenVoice'); sel.innerHTML = '';
+  voices.forEach(v=>{
+    const o = document.createElement('option');
+    o.value = v.voice_id;
+    const g = (v.labels && (v.labels.gender || v.labels.Gender)) || '';
+    o.textContent = v.name + (g ? ' · ' + g : '');
+    sel.appendChild(o);
+  });
+  const fem = voices.find(v => /(sarah|charlotte|alice|matilda|jessica|lily|rachel|bella|elli)/i.test(v.name))
+           || voices.find(v => /female/i.test((v.labels && v.labels.gender) || ''));
+  sel.value = (fem || voices[0]).voice_id;
+  S.eleven = { key:k, voiceId:sel.value, on:true };
+  $('elevenKey').value = k;
+  $('elevenVoiceWrap').style.display = 'block';
+  $('badgeEleven').textContent = 'ATIVA'; $('badgeEleven').classList.remove('off');
+  $('badgeBrowser').textContent = 'RESERVA'; $('badgeBrowser').classList.add('off');
+  $('voiceWarn').style.display = 'none';
+  updatePill();
+}
+$('btnElevenConnect').addEventListener('click', async ()=>{
+  const k = $('elevenKey').value.trim();
+  const err = $('elevenErr'); err.style.display = 'none';
+  if(!k){ err.textContent = 'Cola a chave da ElevenLabs primeiro.'; err.style.display='block'; return; }
+  const btn = $('btnElevenConnect');
+  btn.disabled = true; btn.textContent = '…';
+  try{ await connectEleven(k); }
+  catch(e){
+    err.textContent = 'Não deu: ' + e.message + '. Confere em elevenlabs.io → perfil → API Keys.';
+    err.style.display = 'block';
+  }
+  btn.disabled = false; btn.textContent = 'Ativar';
+});
+$('selElevenVoice').addEventListener('change', e=>{ S.eleven.voiceId = e.target.value; });
+$('btnTestEleven').addEventListener('click', async ()=>{
+  stopSpeaking();
+  const btn = $('btnTestEleven'); btn.textContent = '⏳ gerando…';
+  try{ await speakEleven('Oi Oto, sou eu, a Claw. Agora com voz de gente.', ++S.speakToken); }
+  catch(e){
+    $('elevenErr').textContent = 'Falhou ao gerar áudio: ' + e.message;
+    $('elevenErr').style.display = 'block';
+  }
+  btn.textContent = '▶ Testar voz premium';
+});
+
+/* ---------------- housekeeping ---------------- */
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden && S.active) stopConversation();     // evita mic aberto em aba oculta
+});
+window.addEventListener('beforeunload', ()=>{ stopSpeaking(); stopRec(); });
+$('rateVal').textContent = S.rate.toFixed(2) + '×';
+fillModels(FALLBACK_MODELS);
+</script>
+</body>
+</html>
