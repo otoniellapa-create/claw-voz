@@ -169,6 +169,11 @@
   .row .mini{flex:0 0 auto; width:auto; padding:12px 16px; margin-top:0;}
   .field-note{font-size:11.5px; color:var(--muted); margin-top:6px; line-height:1.5;}
   input[type=range]{width:100%; accent-color:var(--coral); margin-top:8px;}
+  label.check{
+    display:flex; align-items:flex-start; gap:10px; margin-top:16px; cursor:pointer;
+    text-transform:none; font-size:13px; font-weight:500; color:var(--txt); letter-spacing:0; line-height:1.45;
+  }
+  label.check input{width:18px; height:18px; accent-color:var(--coral); flex:0 0 auto; margin-top:1px; cursor:pointer;}
   .close-x{
     float:right; background:none; border:none; color:var(--muted); font-size:20px; cursor:pointer;
     width:32px; height:32px; border-radius:10px;
@@ -221,7 +226,7 @@
 <div class="overlay" id="setup">
   <div class="card">
     <h2>Oi, Oto. Eu sou a Claw. <span style="font-size:22px">🦞</span></h2>
-    <p class="sub">Pra gente conversar por voz, eu preciso de uma <b>chave da API da Anthropic</b> — é ela que liga esta página ao meu cérebro. A chave fica só na memória desta janela: não é salva em lugar nenhum, nem enviada a ninguém além da própria Anthropic.</p>
+    <p class="sub">Pra gente conversar por voz, eu preciso de uma <b>chave da API da Anthropic</b> — é ela que liga esta página ao meu cérebro. Ela só sai daqui pra própria Anthropic: nenhum servidor meu, nenhum intermediário.</p>
 
     <label for="apiKey">Chave da API (começa com sk-ant-)</label>
     <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
@@ -241,10 +246,15 @@
     <input type="password" id="elevenKeySetup" placeholder="Chave ElevenLabs — cole aqui" autocomplete="off">
     <div class="field-note">Sem ela eu falo com a voz do sistema, que é robótica. Conta grátis em <a href="https://elevenlabs.io" target="_blank" rel="noopener" style="color:var(--roxo2)">elevenlabs.io</a> → ícone do perfil → <b>API Keys</b> → <b>Create</b>. Dá pra colar depois, nos Ajustes.</div>
 
+    <label class="check" for="remember">
+      <input type="checkbox" id="remember" checked>
+      <span>Lembrar minhas chaves neste navegador — assim eu não peço de novo</span>
+    </label>
+
     <div class="err" id="setupErr"></div>
     <button class="btn" id="btnStart">Começar a conversar</button>
     <div class="note" id="compatNote" style="display:none"></div>
-    <div class="note warn" style="margin-top:10px">Por segurança, vou pedir esta chave sempre que a página for aberta de novo. Guarde-a num lugar seguro (ex.: gerenciador de senhas).</div>
+    <div class="note" style="margin-top:10px">Marcando a caixa acima, as chaves ficam guardadas só neste navegador, neste computador — não vão pra servidor nenhum. Desmarque se este computador for compartilhado. Dá pra apagar depois em Ajustes.</div>
   </div>
 </div>
 
@@ -289,6 +299,7 @@
 
     <div class="divider"></div>
     <button class="btn ghost" id="btnClear">🗑 Limpar conversa</button>
+    <button class="btn ghost" id="btnForget">🔒 Apagar minhas chaves deste navegador</button>
   </div>
 </div>
 
@@ -311,7 +322,21 @@ const S = {
   eleven:{ key:'', voiceId:'', on:false },
   audio:null, abort:null,
   audioCtx:null, speakToken:0,
+  remember:true,
 };
+
+/* ---------------- memória local (só neste navegador) ---------------- */
+const STORE = 'claw.v1';
+function loadStore(){
+  try{ return JSON.parse(localStorage.getItem(STORE) || '{}'); }catch(e){ return {}; }
+}
+function saveStore(patch){
+  if(!S.remember) return;
+  try{ localStorage.setItem(STORE, JSON.stringify(Object.assign(loadStore(), patch))); }catch(e){}
+}
+function wipeStore(){
+  try{ localStorage.removeItem(STORE); }catch(e){}
+}
 
 const FALLBACK_MODELS = [
   { id:'claude-sonnet-5',   label:'Claude Sonnet 5 · recomendado' },
@@ -516,7 +541,8 @@ function loadVoices(){
     o.textContent = TIER_LABEL[voiceTier(v)] + ' — ' + v.name.replace(/^Microsoft /,'') + ' (' + v.lang + ')';
     sel.appendChild(o);
   });
-  const keep = S.voice && list.find(v => v.name === S.voice.name);
+  const keep = (S.voice && list.find(v => v.name === S.voice.name))
+            || (S.savedVoiceName && list.find(v => v.name === S.savedVoiceName));
   S.voice = keep || list[0];
   sel.value = S.voice.name;
   // avisa se a melhor voz disponível ainda é fraca
@@ -781,6 +807,8 @@ $('btnStart').addEventListener('click', async ()=>{
   const k = $('apiKey').value.trim();
   const err = $('setupErr');
   err.style.display = 'none';
+  S.remember = $('remember').checked;
+  if(!S.remember) wipeStore();
   if(!k){ err.textContent = 'Cola a chave aqui pra gente começar.'; err.style.display = 'block'; return; }
   if(!/^sk-ant-/.test(k)){ err.textContent = 'Essa chave não parece uma chave da Anthropic — ela começa com sk-ant-.'; err.style.display='block'; return; }
 
@@ -798,6 +826,7 @@ $('btnStart').addEventListener('click', async ()=>{
     btn.disabled = false; btn.textContent = 'Começar a conversar';
     return;
   }
+  saveStore({ ak:k });
   const ek = $('elevenKeySetup').value.trim();
   if(ek){
     btn.textContent = 'Ligando a voz…';
@@ -828,14 +857,16 @@ $('btnSettings').addEventListener('click', ()=>{ $('settings').style.display='fl
 $('btnCloseSettings').addEventListener('click', ()=>{ $('settings').style.display='none'; });
 $('settings').addEventListener('click', e=>{ if(e.target.id === 'settings') $('settings').style.display='none'; });
 
-$('selModel').addEventListener('change', e=>{ S.model = e.target.value; updatePill(); });
+$('selModel').addEventListener('change', e=>{ S.model = e.target.value; updatePill(); saveStore({model:S.model}); });
 $('selVoice').addEventListener('change', e=>{
   const all = speechSynthesis.getVoices();
   S.voice = all.find(v => v.name === e.target.value) || S.voice;
+  saveStore({ voice:S.voice && S.voice.name });
 });
 $('rate').addEventListener('input', e=>{
   S.rate = parseFloat(e.target.value);
   $('rateVal').textContent = S.rate.toFixed(2) + '×';
+  saveStore({ rate:S.rate });
 });
 $('btnTestVoice').addEventListener('click', ()=>{
   stopSpeaking();
@@ -873,6 +904,7 @@ async function connectEleven(k){
   $('badgeBrowser').textContent = 'RESERVA'; $('badgeBrowser').classList.add('off');
   $('voiceWarn').style.display = 'none';
   updatePill();
+  saveStore({ ek:k, evid:sel.value });
 }
 $('btnElevenConnect').addEventListener('click', async ()=>{
   const k = $('elevenKey').value.trim();
@@ -904,8 +936,32 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.hidden && S.active) stopConversation();     // evita mic aberto em aba oculta
 });
 window.addEventListener('beforeunload', ()=>{ stopSpeaking(); stopRec(); });
+$('btnForget').addEventListener('click', ()=>{
+  wipeStore();
+  S.remember = false;
+  $('settings').style.display = 'none';
+  addSys('🔒 Chaves apagadas deste navegador. Vou pedir de novo na próxima abertura.');
+});
+
+/* ---------------- restaura o que ficou guardado ---------------- */
 $('rateVal').textContent = S.rate.toFixed(2) + '×';
 fillModels(FALLBACK_MODELS);
+(function restore(){
+  const st = loadStore();
+  if(st.model) S.model = st.model;
+  if(typeof st.rate === 'number'){
+    S.rate = st.rate;
+    $('rate').value = st.rate;
+    $('rateVal').textContent = st.rate.toFixed(2) + '×';
+  }
+  if(st.ak){
+    $('apiKey').value = st.ak;
+    $('setupErr').style.display = 'none';
+    $('btnStart').textContent = 'Continuar de onde paramos';
+  }
+  if(st.ek) $('elevenKeySetup').value = st.ek;
+  if(st.voice) S.savedVoiceName = st.voice;
+})();
 </script>
 </body>
 </html>
