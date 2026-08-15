@@ -446,7 +446,9 @@ const projById = id => PROJETOS.find(p => p.id === id) || PROJETOS[0];
 /* acha um projeto pelo nome falado, tolerando acento, caixa e nome parcial */
 function normNome(s){
   return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
-    .replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+    .replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()
+    // abreviações que o dono escreve mas não fala
+    .replace(/\binv\b/g,'inventario').replace(/\bfam\b/g,'familia');
 }
 function acharProjeto(txt){
   const alvo = normNome(txt);
@@ -455,15 +457,22 @@ function acharProjeto(txt){
   if(exato) return exato.id;
   const contem = PROJETOS.filter(p => normNome(p.nome).includes(alvo) || alvo.includes(normNome(p.nome)));
   if(contem.length === 1) return contem[0].id;
+  // palavra que aparece em muitos projetos ("inventário", "família", "claude") vale menos:
+  // é o nome próprio que distingue um projeto do outro
+  const freq = {};
+  PROJETOS.forEach(p => new Set(normNome(p.nome).split(' ')).forEach(w => freq[w] = (freq[w]||0) + 1));
   const palavras = alvo.split(' ').filter(w => w.length > 2);
-  let melhor = null, melhorScore = 0;
+  let melhor = null, melhorScore = 0, segundoScore = 0;
   PROJETOS.forEach(p=>{
-    const np = normNome(p.nome);
+    const np = ' ' + normNome(p.nome) + ' ';
     let s = 0;
-    palavras.forEach(w => { if(np.includes(w)) s += w.length; });
-    if(s > melhorScore){ melhorScore = s; melhor = p; }
+    palavras.forEach(w => { if(np.includes(w)) s += w.length / Math.pow(freq[w] || 1, 1.5); });
+    if(s > melhorScore){ segundoScore = melhorScore; melhorScore = s; melhor = p; }
+    else if(s > segundoScore){ segundoScore = s; }
   });
-  return melhorScore >= 4 ? melhor.id : null;
+  // empate técnico entre dois projetos parecidos: melhor não adivinhar
+  if(melhorScore < 3 || (melhorScore - segundoScore) < 0.5) return null;
+  return melhor.id;
 }
 function novoId(nome){
   const base = (nome || 'projeto').toLowerCase()
