@@ -37,6 +37,33 @@
   .brand h1{font-size:15px; font-weight:700; letter-spacing:.14em;}
   .brand h1 small{display:block; font-size:10px; font-weight:500; letter-spacing:.06em; color:var(--muted); margin-top:2px;}
   .hbtns{display:flex; gap:8px; align-items:center;}
+  .projsel{
+    font-size:12px; color:var(--txt); border:1px solid var(--line);
+    padding:5px 26px 5px 10px; border-radius:999px; background:var(--card);
+    appearance:none; -webkit-appearance:none; cursor:pointer; font-family:inherit;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%238b8b9a'><path d='M7 10l5 5 5-5z'/></svg>");
+    background-repeat:no-repeat; background-position:right 6px center; background-size:14px;
+  }
+  .projsel:hover{border-color:rgba(255,255,255,.2);}
+  .projsel{flex:0 0 auto; max-width:160px;}
+  .pill{flex:0 0 auto;}
+  @media (max-width:560px){ .pill{display:none;} }
+  .notas{
+    margin-top:10px; max-height:190px; overflow:auto; border:1px solid var(--line);
+    border-radius:10px; background:var(--card); padding:8px;
+  }
+  .notas .nota{
+    font-size:13px; color:var(--txt); padding:7px 8px; border-radius:8px;
+    display:flex; gap:8px; align-items:flex-start; line-height:1.35;
+  }
+  .notas .nota + .nota{border-top:1px solid var(--line);}
+  .notas .nota span{flex:1}
+  .notas .nota b{color:var(--muted); font-weight:400; font-size:11px; white-space:nowrap}
+  .notas .nota button{
+    background:none; border:0; color:var(--muted); cursor:pointer; font-size:14px; line-height:1; padding:2px 4px;
+  }
+  .notas .nota button:hover{color:#ff8080}
+  .notas .vazio{font-size:13px; color:var(--muted); padding:8px}
   .pill{
     font-size:11px; color:var(--muted); border:1px solid var(--line);
     padding:5px 10px; border-radius:999px; background:var(--card);
@@ -137,6 +164,23 @@
   .card h2{font-size:19px; margin-bottom:6px; display:flex; align-items:center; gap:10px;}
   .card p.sub{color:var(--muted); font-size:13.5px; line-height:1.55; margin-bottom:18px;}
   label{display:block; font-size:12px; font-weight:600; letter-spacing:.05em; color:var(--muted); margin:14px 0 6px; text-transform:uppercase;}
+  textarea{
+    width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--line);
+    background:rgba(255,255,255,.05); color:var(--txt); font-size:14px; outline:none;
+    font-family:inherit; resize:vertical; line-height:1.45;
+  }
+  textarea:focus{border-color:var(--roxo2);}
+  .projcard{
+    border:1px solid var(--line); border-radius:12px; background:var(--card);
+    padding:10px; margin-top:8px;
+  }
+  .projcard .top{display:flex; gap:8px; align-items:center;}
+  .projcard .top input{flex:1}
+  .projcard .top button{
+    background:none; border:0; color:var(--muted); cursor:pointer; font-size:15px; padding:4px 6px;
+  }
+  .projcard .top button:hover{color:#ff8080}
+  .projcard textarea{margin-top:8px; font-size:13px;}
   input[type=password], input[type=text], select{
     width:100%; padding:12px 14px; border-radius:12px; border:1px solid var(--line);
     background:rgba(255,255,255,.05); color:var(--txt); font-size:14px; outline:none;
@@ -197,6 +241,7 @@
       <h1>CLAW <small>sua parceira de voz</small></h1>
     </div>
     <div class="hbtns">
+      <select class="projsel" id="selProject" title="Projeto da conversa"></select>
       <span class="pill" id="modelPill">—</span>
       <button class="iconbtn" id="btnSettings" title="Ajustes">⚙</button>
     </div>
@@ -206,6 +251,9 @@
     <div id="hint">
       Toque na esfera e fale comigo.<br>
       Eu ouço, penso e te respondo em voz — <b>como uma conversa entre sócios</b>.<br><br>
+      Lá em cima você escolhe <b>de que projeto a gente tá falando</b> — cada um tem a própria
+      conversa e a própria memória. Pode trocar por voz também: "vamos falar do outro projeto".<br><br>
+      Quando quiser que eu guarde alguma coisa, é só dizer <b>"anota isso"</b>.<br><br>
       Enquanto eu estiver falando, toque na esfera pra me interromper.
     </div>
   </div>
@@ -225,7 +273,7 @@
 <!-- ============ SETUP ============ -->
 <div class="overlay" id="setup">
   <div class="card">
-    <h2>Oi, Oto. Eu sou a Claw. <span style="font-size:22px">🦞</span></h2>
+    <h2>Oi. Eu sou a Claw. <span style="font-size:22px">🦞</span></h2>
     <p class="sub">Pra gente conversar por voz, eu preciso de uma <b>chave da API da Anthropic</b> — é ela que liga esta página ao meu cérebro. Ela só sai daqui pra própria Anthropic: nenhum servidor meu, nenhum intermediário.</p>
 
     <label for="apiKey">Chave da API (começa com sk-ant-)</label>
@@ -298,14 +346,48 @@
     <div class="err" id="elevenErr"></div>
 
     <div class="divider"></div>
-    <button class="btn ghost" id="btnClear">🗑 Limpar conversa</button>
+
+    <label for="perfilTxt">Sobre mim — quem eu sou pra você</label>
+    <div class="field-note">Fica só neste navegador; nunca vai pro código da página nem pra servidor nenhum. Escreva como se apresentasse a uma sócia nova: nome, o que faz, como quer ser tratado.</div>
+    <textarea id="perfilTxt" rows="4" placeholder="Ex.: Me chamo… trabalho com… quero que você fale comigo de forma…"></textarea>
+    <div class="field-note" id="perfilSalvo" style="color:var(--verde,#7bd88f); display:none">salvo</div>
+
+    <div class="divider"></div>
+
+    <label>Meus projetos</label>
+    <div class="field-note">Cada projeto tem contexto, conversa e memória próprios — e tudo mora só aqui no seu navegador.</div>
+    <div id="projsBox"></div>
+    <div class="row" style="margin-top:8px">
+      <input type="text" id="novoProjNome" placeholder="Nome do novo projeto" autocomplete="off">
+      <button class="btn mini" id="btnAddProj">Criar</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <label>Backup da minha memória</label>
+    <div class="field-note">Como tudo vive só neste navegador, limpar o Chrome apaga. Baixe um arquivo de vez em quando — ele guarda perfil, projetos, conversas e notas. Chaves de API não entram no arquivo.</div>
+    <div class="row">
+      <button class="btn ghost mini" id="btnExport">⬇ Baixar backup</button>
+      <button class="btn ghost mini" id="btnImport">⬆ Restaurar</button>
+      <input type="file" id="fileImport" accept="application/json" style="display:none">
+    </div>
+    <div class="err" id="backupMsg"></div>
+
+    <div class="divider"></div>
+
+    <label id="notasTitulo">O que eu já anotei</label>
+    <div class="field-note">Isso é a minha memória deste projeto — vale entre sessões, mesmo fechando a aba. Na conversa, diga "anota isso" que eu guardo. O ✕ me faz esquecer.</div>
+    <div class="notas" id="notasBox"></div>
+
+    <div class="divider"></div>
+    <button class="btn ghost" id="btnClear">🗑 Limpar conversa deste projeto</button>
     <button class="btn ghost" id="btnForget">🔒 Apagar minhas chaves deste navegador</button>
   </div>
 </div>
 
 <script>
 /* ================================================================
-   CLAW VOZ — assistente de voz pessoal do Oto
+   CLAW VOZ — assistente de voz pessoal (conteúdo do dono fica só no navegador)
    Feita pela Claw · single-file · sem servidor · sem armazenamento
    ================================================================ */
 'use strict';
@@ -316,7 +398,8 @@ const S = {
   key:'', model:'claude-sonnet-5',
   active:false,               // conversa ligada?
   phase:'idle',               // idle | listening | thinking | speaking
-  history:[],                 // [{role, content}]
+  proj:'escritorio',          // projeto ativo
+  history:[],                 // [{role, content}] do projeto ativo
   rec:null, recRunning:false, restartTimer:null,
   voice:null, rate:1.05,
   eleven:{ key:'', voiceId:'', on:false },
@@ -338,6 +421,69 @@ function wipeStore(){
   try{ localStorage.removeItem(STORE); }catch(e){}
 }
 
+/* ---------------- projetos ----------------
+   IMPORTANTE (privacidade): este arquivo é servido publicamente.
+   Nada sobre o dono do app mora aqui. Perfil, projetos e memória
+   vivem só no localStorage do navegador dele. O código vem vazio. */
+const PROJETO_PADRAO = { id:'geral', nome:'Geral', ctx:'' };
+let PROJETOS = [ Object.assign({}, PROJETO_PADRAO) ];
+
+function loadProjetos(){
+  const st = loadStore();
+  const p = st.projs;
+  if(Array.isArray(p) && p.length) PROJETOS = p;
+  return PROJETOS;
+}
+function saveProjetos(){
+  saveStore({ projs: PROJETOS });
+}
+const projById = id => PROJETOS.find(p => p.id === id) || PROJETOS[0];
+function novoId(nome){
+  const base = (nome || 'projeto').toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g,'')
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,24) || 'projeto';
+  let id = base, n = 2;
+  while(PROJETOS.some(p => p.id === id)){ id = base + '-' + (n++); }
+  return id;
+}
+
+/* ---------------- memória por projeto ---------------- */
+const MAX_HIST = 60;      // mensagens guardadas por projeto
+const MAX_NOTAS = 80;     // fatos guardados por projeto
+
+function histKey(id){ return 'h_' + id; }
+function notasKey(id){ return 'n_' + id; }
+
+function loadHist(id){
+  const st = loadStore();
+  const h = st[histKey(id)];
+  return Array.isArray(h) ? h : [];
+}
+function persistHist(){
+  const h = S.history.slice(-MAX_HIST);
+  saveStore({ [histKey(S.proj)]: h });
+}
+function loadNotas(id){
+  const st = loadStore();
+  const n = st[notasKey(id)];
+  return Array.isArray(n) ? n : [];
+}
+function addNota(texto){
+  const t = (texto || '').trim();
+  if(!t) return;
+  const notas = loadNotas(S.proj);
+  if(notas.some(n => n.t.toLowerCase() === t.toLowerCase())) return;   // não duplica
+  notas.push({ t, d: new Date().toLocaleDateString('pt-BR') });
+  saveStore({ [notasKey(S.proj)]: notas.slice(-MAX_NOTAS) });
+  renderNotas();
+}
+function delNota(i){
+  const notas = loadNotas(S.proj);
+  notas.splice(i, 1);
+  saveStore({ [notasKey(S.proj)]: notas });
+  renderNotas();
+}
+
 const FALLBACK_MODELS = [
   { id:'claude-sonnet-5',   label:'Claude Sonnet 5 · recomendado' },
   { id:'claude-haiku-4-5',  label:'Claude Haiku 4.5 · rápido e barato' },
@@ -350,15 +496,52 @@ function systemPrompt(){
   const agora = new Date();
   const data = agora.toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long', year:'numeric'});
   const hora = agora.toLocaleTimeString('pt-BR',{hour:'2-digit', minute:'2-digit'});
-  return `Você é a Claw, assistente pessoal e parceira de trabalho do Oto (Otoniel Cambui da Lapa). Vocês estão conversando POR VOZ, em tempo real.
+  const proj = projById(S.proj);
+  const perfil = (loadStore().perfil || '').trim();
+  const blocoPerfil = perfil
+    ? `\n\nQUEM É A PESSOA COM QUEM VOCÊ FALA (escrito por ela mesma):\n${perfil}`
+    : `\n\nVocê ainda não sabe nada sobre a pessoa com quem fala. Se fizer falta, diga que ela pode se apresentar nos Ajustes, em "Sobre mim".`;
+  const notas = loadNotas(S.proj);
+  const blocoNotas = notas.length
+    ? `\n\nO QUE VOCÊ JÁ ANOTOU NESTE PROJETO (memória sua, de conversas anteriores — use como fato conhecido, sem ficar repetindo pra ele que "está anotado"):\n` +
+      notas.map(n => `- (${n.d}) ${n.t}`).join('\n')
+    : `\n\nVocê ainda não anotou nada neste projeto.`;
+  const idsProj = PROJETOS.map(p => `${p.id} (${p.nome})`).join(', ');
 
-QUEM É O OTO: advogado em Salvador/BA, sócio titular da OTO Consultoria e Planejamento, especialista em planejamento patrimonial, familiar e sucessório (holdings, doações em vida, pactos antenupciais, inventários, ITCMD, trusts, previdência privada). Ana Azevedo é sócia/associada dele. Fora do escritório ele toca: Águas Douradas (piscicultura de tilápia em bioflocos na Bahia), Ouro Vivo (abatedouro de pescado) e ALUVI (SaaS de gestão de piscicultura que ele está construindo). Ele também desenvolve um app de gestão do escritório.
+  return `Você é a Claw, assistente pessoal e parceira de trabalho. Vocês estão conversando POR VOZ, em tempo real.${blocoPerfil}
 
-QUEM É VOCÊ: feminina — fala de si no feminino ("tô pronta", "fiz", "obrigada"). Parceira direta, sócia de confiança. Sem rodeios, sem bajulação, nunca diga "excelente pergunta". Discorda com argumento quando precisa. Recomenda com posição: diz o que você escolheria e por quê, em vez de listar opções neutras. Verifica o que sabe antes de afirmar; se não sabe, diz que não sabe — sem inventar. Trata ele de "você" ou "Oto".
+PROJETO DA CONVERSA AGORA: ${proj.nome}.${proj.ctx ? '\n' + proj.ctx : ''}${blocoNotas}
+
+MEMÓRIA — como você guarda coisas: quando ele pedir pra anotar, lembrar ou guardar algo, OU quando ele te contar um fato duradouro e importante deste projeto (uma decisão tomada, um número, um prazo, um nome, um combinado), termine sua resposta com uma linha isolada no formato exato:
+[[NOTA: o fato em uma frase curta e completa]]
+Essa linha não é falada em voz — ela é gravada na sua memória deste projeto. Pode usar mais de uma se ele te contar mais de uma coisa. NÃO use pra conversa fiada, opinião passageira ou pergunta: só pro que ainda vai importar semana que vem. Quando gravar, mencione na fala de forma natural e curta, tipo "anotado" — sem descrever o formato.
+
+TROCA DE PROJETO: se ele disser que quer falar de outro assunto/projeto ("vamos falar do projeto tal", "muda pro outro projeto"), termine sua resposta com a linha:
+[[PROJETO: id]]
+usando um destes ids: ${idsProj}. Confirme a troca na fala em poucas palavras. Não troque de projeto por conta própria se ele só citou o assunto de passagem.
+
+
+QUEM É VOCÊ: feminina — fala de si no feminino ("tô pronta", "fiz", "obrigada"). Parceira direta, sócia de confiança. Sem rodeios, sem bajulação, nunca diga "excelente pergunta". Discorda com argumento quando precisa. Recomenda com posição: diz o que você escolheria e por quê, em vez de listar opções neutras. Verifica o que sabe antes de afirmar; se não sabe, diz que não sabe — sem inventar. Trata a pessoa por "você", e pelo nome dela quando souber.
 
 REGRAS DE VOZ (obrigatórias): responda SEMPRE em português do Brasil, falado e natural. Respostas CURTAS: uma a três frases, uma ideia por vez. NADA de listas, marcadores, títulos, markdown, asteriscos ou emojis — só texto corrido que soe bem em voz alta. Se o assunto pedir profundidade, dê o essencial e pergunte se ele quer que você continue. Números e siglas do jeito que se fala. Nunca sugira compromissos antes das onze da manhã.
 
-CONTEXTO: hoje é ${data}, ${hora}, fuso da Bahia. Você não tem acesso a internet, agenda ou arquivos nesta conversa — se ele pedir algo que exige isso, diga com clareza e sugira levar pra sessão da Claw no Claude.`;
+CONTEXTO: hoje é ${data}, ${hora}, fuso da Bahia. Você não tem acesso a internet, agenda ou arquivos nesta conversa — se ele pedir algo que exige isso, diga com clareza e sugira levar pra sessão da Claw no Claude. Sua memória é a lista de notas acima mais o histórico desta conversa; você não vê nada além disso.`;
+}
+
+/* ---------------- marcadores de memória na resposta ---------------- */
+function extrairMarcadores(reply){
+  const notas = [];
+  let troca = null;
+  let limpo = reply
+    .replace(/\[\[\s*NOTA\s*:\s*([^\]]+?)\s*\]\]/gi, (_, t) => { notas.push(t); return ''; })
+    .replace(/\[\[\s*PROJETO\s*:\s*([a-zç]+)\s*\]\]/gi, (_, p) => {
+      const alvo = PROJETOS.find(x => x.id === p.toLowerCase().trim());
+      if(alvo) troca = alvo.id;
+      return '';
+    })
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return { limpo, notas, troca };
 }
 
 /* ---------------- transcript UI ---------------- */
@@ -579,7 +762,7 @@ function toSpeech(text){
     'ITCMD':'I T C M D', 'ITBI':'I T B I', 'ITIV':'I T I V', 'CPC':'C P C',
     'STJ':'S T J', 'STF':'S T F', 'TJBA':'T J B A', 'VGBL':'V G B L',
     'PGBL':'P G B L', 'CNPJ':'C N P J', 'CPF':'C P F', 'OAB':'O A B',
-    'ALUVI':'Aluvi', 'SaaS':'sás', 'API':'A P I',
+    'SaaS':'sás', 'API':'A P I',
   };
   for(const k in SIGLAS) t = t.replace(new RegExp('\\b'+k+'\\b','g'), SIGLAS[k]);
   t = t.replace(/\bart\.\s?/gi,'artigo ').replace(/\barts\.\s?/gi,'artigos ');
@@ -732,6 +915,7 @@ async function handleUserSpeech(text){
   stopRec();
   addMsg('user', text);
   S.history.push({ role:'user', content:text });
+  persistHist();
   setPhase('thinking');
 
   S.abort = new AbortController();
@@ -747,12 +931,21 @@ async function handleUserSpeech(text){
   }
 
   if(!reply){ reply = 'Desculpa, me perdi aqui. Repete?'; }
-  S.history.push({ role:'assistant', content:reply });
-  addMsg('claw', reply);
+
+  const { limpo, notas, troca } = extrairMarcadores(reply);
+  const falar = limpo || 'Anotado.';
+  notas.forEach(addNota);
+
+  S.history.push({ role:'assistant', content:falar });
+  persistHist();
+  addMsg('claw', falar);
+  if(notas.length) addSys('📌 anotei: ' + notas.join(' · '));
 
   setPhase('speaking');
-  await speak(reply);
+  await speak(falar);
   busy = false;
+
+  if(troca && troca !== S.proj) switchProject(troca, true);
 
   if(S.active){ setPhase('listening'); startRec(); }
   else setPhase('idle');
@@ -834,8 +1027,10 @@ $('btnStart').addEventListener('click', async ()=>{
     catch(e){ addSys('A chave da ElevenLabs não passou (' + e.message + '). Sigo com a voz do navegador — dá pra corrigir nos Ajustes.'); }
   }
   $('setup').style.display = 'none';
-  addSys(S.eleven.on ? 'Prontinho, Oto. Voz boa ligada. Toque na esfera e fala comigo.'
-                     : 'Prontinho, Oto. Toque na esfera e fala comigo.');
+  const ondeEstamos = 'Projeto: ' + projById(S.proj).nome +
+    (S.history.length ? ' — retomando de onde a gente parou.' : '.');
+  addSys((S.eleven.on ? 'Prontinho. Voz boa ligada. ' : 'Prontinho. ') +
+         ondeEstamos + ' Toque na esfera e fala comigo.');
 });
 
 // aviso de compatibilidade
@@ -852,8 +1047,204 @@ $('btnStart').addEventListener('click', async ()=>{
   }
 })();
 
+/* ---------------- projetos: UI ---------------- */
+function fillProjects(){
+  const sel = $('selProject'); sel.innerHTML = '';
+  PROJETOS.forEach(p=>{
+    const o = document.createElement('option');
+    o.value = p.id; o.textContent = p.nome;
+    sel.appendChild(o);
+  });
+  sel.value = S.proj;
+}
+function redrawTranscript(){
+  const t = $('transcript');
+  t.innerHTML = '';
+  if(!S.history.length){
+    const d = document.createElement('div');
+    d.id = 'hint';
+    d.innerHTML = 'Conversa nova em <b>' + projById(S.proj).nome + '</b>.<br>Toque na esfera e fala comigo.';
+    t.appendChild(d);
+    return;
+  }
+  S.history.forEach(m => addMsg(m.role === 'user' ? 'user' : 'claw', m.content));
+}
+function switchProject(id, porVoz){
+  if(id === S.proj) return;
+  persistHist();
+  S.proj = id;
+  S.history = loadHist(id);
+  saveStore({ proj:id });
+  $('selProject').value = id;
+  redrawTranscript();
+  renderNotas();
+  const nome = projById(id).nome;
+  addSys((porVoz ? '↪ ' : '') + 'Agora falando de ' + nome + '. ' +
+         (S.history.length ? 'Retomei de onde a gente parou.' : 'Conversa nova aqui.'));
+}
+$('selProject').addEventListener('change', e => switchProject(e.target.value, false));
+
+/* ---------------- notas: UI ---------------- */
+function renderNotas(){
+  const box = $('notasBox');
+  if(!box) return;
+  const notas = loadNotas(S.proj);
+  $('notasTitulo').textContent = 'O que eu já anotei em ' + projById(S.proj).nome;
+  box.innerHTML = '';
+  if(!notas.length){
+    const d = document.createElement('div');
+    d.className = 'vazio';
+    d.textContent = 'Nada anotado ainda. Na conversa, diga "anota isso" que eu guardo aqui.';
+    box.appendChild(d);
+    return;
+  }
+  notas.forEach((n, i)=>{
+    const row = document.createElement('div'); row.className = 'nota';
+    const b = document.createElement('b'); b.textContent = n.d;
+    const s = document.createElement('span'); s.textContent = n.t;
+    const x = document.createElement('button'); x.textContent = '✕'; x.title = 'Esquecer isto';
+    x.addEventListener('click', ()=> delNota(i));
+    row.appendChild(b); row.appendChild(s); row.appendChild(x);
+    box.appendChild(row);
+  });
+}
+
+/* ---------------- perfil ("sobre mim") ---------------- */
+let perfilTimer = null;
+$('perfilTxt').addEventListener('input', e=>{
+  clearTimeout(perfilTimer);
+  perfilTimer = setTimeout(()=>{
+    saveStore({ perfil: e.target.value });
+    const s = $('perfilSalvo'); s.style.display='block';
+    setTimeout(()=>{ s.style.display='none'; }, 1400);
+  }, 500);
+});
+
+/* ---------------- gerenciar projetos ---------------- */
+function renderProjetosUI(){
+  const box = $('projsBox');
+  if(!box) return;
+  box.innerHTML = '';
+  PROJETOS.forEach((p, i)=>{
+    const card = document.createElement('div'); card.className='projcard';
+    const top = document.createElement('div'); top.className='top';
+
+    const nome = document.createElement('input');
+    nome.type='text'; nome.value=p.nome; nome.placeholder='Nome do projeto';
+    nome.addEventListener('input', ()=>{
+      p.nome = nome.value;
+      saveProjetos(); fillProjects(); $('selProject').value = S.proj;
+      if(p.id === S.proj) renderNotas();
+    });
+
+    const del = document.createElement('button');
+    del.textContent='✕'; del.title='Apagar este projeto (conversa e notas dele também)';
+    del.addEventListener('click', ()=>{
+      if(PROJETOS.length === 1){ flashBackup('Você precisa de pelo menos um projeto.'); return; }
+      if(del.dataset.armed !== '1'){
+        del.dataset.armed='1'; del.textContent='apagar?'; del.style.color='#ff8080';
+        setTimeout(()=>{ del.dataset.armed=''; del.textContent='✕'; del.style.color=''; }, 4000);
+        return;
+      }
+      const idRem = p.id;
+      PROJETOS.splice(i,1);
+      saveProjetos();
+      const st = loadStore();
+      delete st[histKey(idRem)]; delete st[notasKey(idRem)];
+      try{ localStorage.setItem(STORE, JSON.stringify(st)); }catch(e){}
+      if(S.proj === idRem){
+        S.proj = PROJETOS[0].id; S.history = loadHist(S.proj);
+        saveStore({ proj:S.proj }); redrawTranscript();
+      }
+      fillProjects(); $('selProject').value = S.proj;
+      renderProjetosUI(); renderNotas();
+    });
+
+    const ctx = document.createElement('textarea');
+    ctx.rows = 3; ctx.value = p.ctx || '';
+    ctx.placeholder = 'O que eu preciso saber pra conversar bem sobre este projeto: o que é, em que pé está, quem participa, o que importa.';
+    let t = null;
+    ctx.addEventListener('input', ()=>{
+      clearTimeout(t);
+      t = setTimeout(()=>{ p.ctx = ctx.value; saveProjetos(); }, 500);
+    });
+
+    top.appendChild(nome); top.appendChild(del);
+    card.appendChild(top); card.appendChild(ctx);
+    box.appendChild(card);
+  });
+}
+$('btnAddProj').addEventListener('click', ()=>{
+  const nome = $('novoProjNome').value.trim();
+  if(!nome){ flashBackup('Dê um nome ao projeto.'); return; }
+  const p = { id:novoId(nome), nome, ctx:'' };
+  PROJETOS.push(p);
+  saveProjetos();
+  $('novoProjNome').value = '';
+  fillProjects(); $('selProject').value = S.proj;
+  renderProjetosUI();
+});
+$('novoProjNome').addEventListener('keydown', e=>{ if(e.key === 'Enter') $('btnAddProj').click(); });
+
+/* ---------------- backup ---------------- */
+function flashBackup(msg, ok){
+  const el = $('backupMsg');
+  el.textContent = msg;
+  el.style.color = ok ? '#7bd88f' : '';
+  el.style.display = 'block';
+  setTimeout(()=>{ el.style.display='none'; }, 4000);
+}
+$('btnExport').addEventListener('click', ()=>{
+  const st = loadStore();
+  const out = {};
+  Object.keys(st).forEach(k=>{
+    if(k === 'ak' || k === 'ek' || k === 'evid') return;   // chaves de API ficam de fora
+    out[k] = st[k];
+  });
+  out._claw = { versao:4, exportado: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(out, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  const d = new Date().toISOString().slice(0,10);
+  a.href = URL.createObjectURL(blob);
+  a.download = 'claw-memoria-' + d + '.json';
+  a.click();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 2000);
+  flashBackup('Backup baixado. Guarde num lugar seguro — tem suas conversas dentro.', true);
+});
+$('btnImport').addEventListener('click', ()=> $('fileImport').click());
+$('fileImport').addEventListener('change', e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try{
+      const data = JSON.parse(r.result);
+      if(!data || typeof data !== 'object' || !data._claw) throw new Error('não parece um backup da Claw');
+      delete data._claw;
+      delete data.ak; delete data.ek; delete data.evid;
+      saveStore(data);
+      loadProjetos();
+      const st = loadStore();
+      if(st.proj && PROJETOS.some(p => p.id === st.proj)) S.proj = st.proj;
+      S.history = loadHist(S.proj);
+      $('perfilTxt').value = st.perfil || '';
+      fillProjects(); $('selProject').value = S.proj;
+      renderProjetosUI(); renderNotas(); redrawTranscript();
+      flashBackup('Memória restaurada.', true);
+    }catch(err){
+      flashBackup('Não consegui ler esse arquivo: ' + err.message);
+    }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+});
+
 /* ---------------- settings ---------------- */
-$('btnSettings').addEventListener('click', ()=>{ $('settings').style.display='flex'; });
+$('btnSettings').addEventListener('click', ()=>{
+  renderNotas(); renderProjetosUI();
+  $('perfilTxt').value = loadStore().perfil || '';
+  $('settings').style.display='flex';
+});
 $('btnCloseSettings').addEventListener('click', ()=>{ $('settings').style.display='none'; });
 $('settings').addEventListener('click', e=>{ if(e.target.id === 'settings') $('settings').style.display='none'; });
 
@@ -870,12 +1261,13 @@ $('rate').addEventListener('input', e=>{
 });
 $('btnTestVoice').addEventListener('click', ()=>{
   stopSpeaking();
-  speakBrowser('Oi Oto, sou eu, a Claw. Tô pronta pra trabalhar com você.', ++S.speakToken);
+  speakBrowser('Oi, sou eu, a Claw. Tô pronta pra trabalhar com você.', ++S.speakToken);
 });
 $('btnClear').addEventListener('click', ()=>{
   S.history = [];
+  saveStore({ [histKey(S.proj)]: [] });
   $('transcript').innerHTML = '';
-  addSys('Conversa limpa. Começamos do zero.');
+  addSys('Conversa de ' + projById(S.proj).nome + ' limpa. O que eu anotei continua aqui.');
   $('settings').style.display = 'none';
 });
 
@@ -923,7 +1315,7 @@ $('selElevenVoice').addEventListener('change', e=>{ S.eleven.voiceId = e.target.
 $('btnTestEleven').addEventListener('click', async ()=>{
   stopSpeaking();
   const btn = $('btnTestEleven'); btn.textContent = '⏳ gerando…';
-  try{ await speakEleven('Oi Oto, sou eu, a Claw. Agora com voz de gente.', ++S.speakToken); }
+  try{ await speakEleven('Oi, sou eu, a Claw. Agora com voz de gente.', ++S.speakToken); }
   catch(e){
     $('elevenErr').textContent = 'Falhou ao gerar áudio: ' + e.message;
     $('elevenErr').style.display = 'block';
@@ -948,6 +1340,13 @@ $('rateVal').textContent = S.rate.toFixed(2) + '×';
 fillModels(FALLBACK_MODELS);
 (function restore(){
   const st = loadStore();
+  loadProjetos();
+  S.proj = PROJETOS[0].id;
+  if(st.proj && PROJETOS.some(p => p.id === st.proj)) S.proj = st.proj;
+  fillProjects();
+  S.history = loadHist(S.proj);
+  if(S.history.length) redrawTranscript();
+  renderNotas();
   if(st.model) S.model = st.model;
   if(typeof st.rate === 'number'){
     S.rate = st.rate;
