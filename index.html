@@ -365,8 +365,13 @@
     <div class="divider"></div>
 
     <label>Backup da minha memória</label>
-    <div class="field-note">Como tudo vive só neste navegador, limpar o Chrome apaga. Baixe um arquivo de vez em quando — ele guarda perfil, projetos, conversas e notas. Chaves de API não entram no arquivo.</div>
-    <div class="row">
+    <div class="field-note">Como tudo vive só neste navegador, limpar o Chrome apaga. O arquivo guarda perfil, projetos, conversas e notas. Chaves de API não entram nele.</div>
+    <label class="check" for="autoBk">
+      <input type="checkbox" id="autoBk" checked>
+      <span>Salvar um backup por dia, sozinha, na minha pasta de downloads</span>
+    </label>
+    <div class="field-note" id="bkStatus"></div>
+    <div class="row" style="margin-top:10px">
       <button class="btn ghost mini" id="btnExport">⬇ Baixar backup</button>
       <button class="btn ghost mini" id="btnImport">⬆ Restaurar</button>
       <input type="file" id="fileImport" accept="application/json" style="display:none">
@@ -438,6 +443,28 @@ function saveProjetos(){
   saveStore({ projs: PROJETOS });
 }
 const projById = id => PROJETOS.find(p => p.id === id) || PROJETOS[0];
+/* acha um projeto pelo nome falado, tolerando acento, caixa e nome parcial */
+function normNome(s){
+  return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
+    .replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+}
+function acharProjeto(txt){
+  const alvo = normNome(txt);
+  if(!alvo) return null;
+  const exato = PROJETOS.find(p => p.id === (txt||'').trim() || normNome(p.nome) === alvo);
+  if(exato) return exato.id;
+  const contem = PROJETOS.filter(p => normNome(p.nome).includes(alvo) || alvo.includes(normNome(p.nome)));
+  if(contem.length === 1) return contem[0].id;
+  const palavras = alvo.split(' ').filter(w => w.length > 2);
+  let melhor = null, melhorScore = 0;
+  PROJETOS.forEach(p=>{
+    const np = normNome(p.nome);
+    let s = 0;
+    palavras.forEach(w => { if(np.includes(w)) s += w.length; });
+    if(s > melhorScore){ melhorScore = s; melhor = p; }
+  });
+  return melhorScore >= 4 ? melhor.id : null;
+}
 function novoId(nome){
   const base = (nome || 'projeto').toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g,'')
@@ -506,7 +533,9 @@ function systemPrompt(){
     ? `\n\nO QUE VOCÊ JÁ ANOTOU NESTE PROJETO (memória sua, de conversas anteriores — use como fato conhecido, sem ficar repetindo pra ele que "está anotado"):\n` +
       notas.map(n => `- (${n.d}) ${n.t}`).join('\n')
     : `\n\nVocê ainda não anotou nada neste projeto.`;
-  const idsProj = PROJETOS.map(p => `${p.id} (${p.nome})`).join(', ');
+  const porGrupo = {};
+  PROJETOS.forEach(p => { (porGrupo[p.grupo || 'Outros'] = porGrupo[p.grupo || 'Outros'] || []).push(p.nome); });
+  const idsProj = Object.keys(porGrupo).map(g => `${g}: ${porGrupo[g].join('; ')}`).join('\n');
 
   return `Você é a Claw, assistente pessoal e parceira de trabalho. Vocês estão conversando POR VOZ, em tempo real.${blocoPerfil}
 
@@ -516,9 +545,12 @@ MEMÓRIA — como você guarda coisas: quando ele pedir pra anotar, lembrar ou g
 [[NOTA: o fato em uma frase curta e completa]]
 Essa linha não é falada em voz — ela é gravada na sua memória deste projeto. Pode usar mais de uma se ele te contar mais de uma coisa. NÃO use pra conversa fiada, opinião passageira ou pergunta: só pro que ainda vai importar semana que vem. Quando gravar, mencione na fala de forma natural e curta, tipo "anotado" — sem descrever o formato.
 
-TROCA DE PROJETO: se ele disser que quer falar de outro assunto/projeto ("vamos falar do projeto tal", "muda pro outro projeto"), termine sua resposta com a linha:
-[[PROJETO: id]]
-usando um destes ids: ${idsProj}. Confirme a troca na fala em poucas palavras. Não troque de projeto por conta própria se ele só citou o assunto de passagem.
+TROCA DE PROJETO: se ele disser que quer falar de outro assunto/projeto ("vamos falar do projeto tal", "muda pro inventário da Elga"), termine sua resposta com a linha:
+[[PROJETO: nome do projeto]]
+usando o nome como aparece na lista abaixo (nome aproximado funciona). Confirme a troca na fala em poucas palavras. Não troque por conta própria se ele só citou o assunto de passagem. Se o pedido for ambíguo entre dois projetos parecidos, pergunte qual antes de trocar.
+
+PROJETOS QUE EXISTEM:
+${idsProj}
 
 
 QUEM É VOCÊ: feminina — fala de si no feminino ("tô pronta", "fiz", "obrigada"). Parceira direta, sócia de confiança. Sem rodeios, sem bajulação, nunca diga "excelente pergunta". Discorda com argumento quando precisa. Recomenda com posição: diz o que você escolheria e por quê, em vez de listar opções neutras. Verifica o que sabe antes de afirmar; se não sabe, diz que não sabe — sem inventar. Trata a pessoa por "você", e pelo nome dela quando souber.
@@ -534,9 +566,9 @@ function extrairMarcadores(reply){
   let troca = null;
   let limpo = reply
     .replace(/\[\[\s*NOTA\s*:\s*([^\]]+?)\s*\]\]/gi, (_, t) => { notas.push(t); return ''; })
-    .replace(/\[\[\s*PROJETO\s*:\s*([a-zç]+)\s*\]\]/gi, (_, p) => {
-      const alvo = PROJETOS.find(x => x.id === p.toLowerCase().trim());
-      if(alvo) troca = alvo.id;
+    .replace(/\[\[\s*PROJETO\s*:\s*([^\]]+?)\s*\]\]/gi, (_, p) => {
+      const alvo = acharProjeto(p);
+      if(alvo) troca = alvo;
       return '';
     })
     .replace(/\n{3,}/g, '\n\n')
@@ -1031,6 +1063,7 @@ $('btnStart').addEventListener('click', async ()=>{
     (S.history.length ? ' — retomando de onde a gente parou.' : '.');
   addSys((S.eleven.on ? 'Prontinho. Voz boa ligada. ' : 'Prontinho. ') +
          ondeEstamos + ' Toque na esfera e fala comigo.');
+  setTimeout(talvezAutoBackup, 1500);
 });
 
 // aviso de compatibilidade
@@ -1050,10 +1083,19 @@ $('btnStart').addEventListener('click', async ()=>{
 /* ---------------- projetos: UI ---------------- */
 function fillProjects(){
   const sel = $('selProject'); sel.innerHTML = '';
-  PROJETOS.forEach(p=>{
-    const o = document.createElement('option');
-    o.value = p.id; o.textContent = p.nome;
-    sel.appendChild(o);
+  const grupos = {};
+  PROJETOS.forEach(p => { (grupos[p.grupo || 'Outros'] = grupos[p.grupo || 'Outros'] || []).push(p); });
+  const nomes = Object.keys(grupos);
+  const usaGrupos = nomes.length > 1;
+  nomes.forEach(g=>{
+    const alvo = usaGrupos ? document.createElement('optgroup') : sel;
+    if(usaGrupos) alvo.label = g;
+    grupos[g].forEach(p=>{
+      const o = document.createElement('option');
+      o.value = p.id; o.textContent = p.nome;
+      alvo.appendChild(o);
+    });
+    if(usaGrupos) sel.appendChild(alvo);
   });
   sel.value = S.proj;
 }
@@ -1194,7 +1236,7 @@ function flashBackup(msg, ok){
   el.style.display = 'block';
   setTimeout(()=>{ el.style.display='none'; }, 4000);
 }
-$('btnExport').addEventListener('click', ()=>{
+function dadosBackup(){
   const st = loadStore();
   const out = {};
   Object.keys(st).forEach(k=>{
@@ -1202,14 +1244,43 @@ $('btnExport').addEventListener('click', ()=>{
     out[k] = st[k];
   });
   out._claw = { versao:4, exportado: new Date().toISOString() };
-  const blob = new Blob([JSON.stringify(out, null, 2)], { type:'application/json' });
+  return out;
+}
+function baixarBackup(){
+  const blob = new Blob([JSON.stringify(dadosBackup(), null, 2)], { type:'application/json' });
   const a = document.createElement('a');
   const d = new Date().toISOString().slice(0,10);
   a.href = URL.createObjectURL(blob);
   a.download = 'claw-memoria-' + d + '.json';
   a.click();
   setTimeout(()=> URL.revokeObjectURL(a.href), 2000);
+  saveStore({ bkEm: Date.now() });
+  mostraUltimoBackup();
+}
+$('btnExport').addEventListener('click', ()=>{
+  baixarBackup();
   flashBackup('Backup baixado. Guarde num lugar seguro — tem suas conversas dentro.', true);
+});
+
+/* backup automático: um arquivo por dia, na pasta de downloads */
+const UM_DIA = 24*60*60*1000;
+function mostraUltimoBackup(){
+  const el = $('bkStatus'); if(!el) return;
+  const q = loadStore().bkEm;
+  el.textContent = q
+    ? 'Último backup: ' + new Date(q).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})
+    : 'Nenhum backup salvo ainda.';
+}
+function talvezAutoBackup(){
+  const st = loadStore();
+  if(st.autoBk === false) return;                       // desligado pelo dono
+  if(!st.perfil && !st.projs) return;                   // nada pra salvar ainda
+  if(Date.now() - (st.bkEm || 0) < UM_DIA) return;      // já salvou hoje
+  try{ baixarBackup(); addSys('💾 backup do dia salvo na sua pasta de downloads'); }catch(e){}
+}
+$('autoBk').addEventListener('change', e=>{
+  saveStore({ autoBk: e.target.checked });
+  if(e.target.checked) talvezAutoBackup();
 });
 $('btnImport').addEventListener('click', ()=> $('fileImport').click());
 $('fileImport').addEventListener('change', e=>{
@@ -1241,8 +1312,10 @@ $('fileImport').addEventListener('change', e=>{
 
 /* ---------------- settings ---------------- */
 $('btnSettings').addEventListener('click', ()=>{
-  renderNotas(); renderProjetosUI();
-  $('perfilTxt').value = loadStore().perfil || '';
+  renderNotas(); renderProjetosUI(); mostraUltimoBackup();
+  const st = loadStore();
+  $('perfilTxt').value = st.perfil || '';
+  $('autoBk').checked = st.autoBk !== false;
   $('settings').style.display='flex';
 });
 $('btnCloseSettings').addEventListener('click', ()=>{ $('settings').style.display='none'; });
